@@ -9,6 +9,7 @@ This guide goes from download to a live game with your own teams, sessions and t
 - [4. Publish your changes](#4-publish-your-changes)
 - [5. Run it](#5-run-it)
 - [If something goes wrong](#if-something-goes-wrong)
+- [Questions or problems](#questions-or-problems)
 
 ## What you need
 
@@ -182,3 +183,7 @@ Your game link stays the same. Refresh the page to see the update.
 | A syntax error after editing | A quote mark, comma or bracket is missing. Undo your last edit, or compare the file with the original. An apostrophe inside a name needs a backslash: `'O\'Neil'`. |
 | Old picks are still there | Press **Reset** in Admin, or change `STATE_KEY` and publish again. |
 | A teammate can't open the game | They need to be signed in with an account from the same organization. |
+
+## Questions or problems
+
+[Open an issue](https://github.com/aphoenixharvey/meeting-session-voting-game/issues). Replies may take a few days. Issues are public, so leave out staff names, emails and keys.
