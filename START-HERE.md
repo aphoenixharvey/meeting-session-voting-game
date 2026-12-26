@@ -72,6 +72,14 @@ var OPTIONS = [
 ];
 ```
 
+- **Which words players see** depends on the theme:
+
+  | Theme | On the sign | Under or beside it |
+  |---|---|---|
+  | The Tree Trimming Party | `title` | `sub` |
+  | The Holiday Workshop | `title` | `session` and `sub` |
+
+  In The Tree Trimming Party, `session` mostly stays behind the scenes. Put the name you want players to recognize in `title` or `sub`.
 - **`presenters`** gives each person their own spot. Two names means two teams can pick that session.
 - **`spots`** puts people together. This example has two spots with a pair in each:
 
@@ -159,8 +167,10 @@ clasp list-deployments
 Copy the long ID next to **first version**, then run this with your ID in place of `YOUR-ID`:
 
 ```bash
-clasp update-deployment YOUR-ID
+clasp update-deployment YOUR-ID --description "first version"
 ```
+
+Keep the `--description` part. It keeps the label, so you can find the right ID next time. If the label is missing, use the ID on the line with a number after the `@`, not the one that says `@HEAD`.
 
 Your game link stays the same. Refresh the page to see the update.
 
@@ -176,7 +186,8 @@ Your game link stays the same. Refresh the page to see the update.
 | What you see | What to do |
 |---|---|
 | No **Admin** tab | The email in `ADMIN_EMAILS` doesn't match the one you're signed in with. Fix it, then [publish again](#4-publish-your-changes). |
-| Your changes don't show | Run both steps in [Publish your changes](#4-publish-your-changes). Pushing alone doesn't update the live link. |
+| Your changes don't show | Run every step in [Publish your changes](#4-publish-your-changes). Pushing alone doesn't update the live link. |
+| You published, but the old session name is still there | You may have edited `session` when that theme shows `title` and `sub`. See [which words players see](#2-add-your-teams-and-sessions). |
 | "Script function not found: doGet" | The live link points to an older version. Publish again. |
 | "Project file already exists" | You've already created this project. Skip `clasp create`. |
 | A message about the Apps Script API | Turn it on in your [Apps Script settings](https://script.google.com/home/usersettings), wait a minute, and try again. |
