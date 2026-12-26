@@ -1,6 +1,6 @@
 # Retheming the Voting Game
 
-A reusable recipe for turning the seat-claiming game into a new themed game (for example, "Holiday Bake Shop", "Night Market" or "Crossword Night"). Read the [README](README.md) first for how the game plays.
+A reusable recipe for turning the seat-claiming game into a new themed game (for example, "Holiday Bake Shop", "Night Market" or "Crossword Night"). Read the [README](README.md) first for how the game plays. For setup and simple changes, use [Start here](START-HERE.md).
 
 ## 1. The core idea (keep this part)
 

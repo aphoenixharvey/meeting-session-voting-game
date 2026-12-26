@@ -32,8 +32,8 @@ Every team, session and facilitator in the demo is invented.
 
 Keep the rules and change the story. Picks stay final and facilitators stay hidden, while the theme and the sessions change to fit the meeting.
 
-- **Set it up:** follow the [quick start](#6-quick-start).
-- **Change the theme:** follow the [retheme guide](RETHEME-GUIDE.md).
+- **New to this? [Start here](START-HERE.md).** It covers setup, adding teams and sessions, changing the theme, and fixing common problems. No coding experience needed.
+- **Comfortable with code?** Use the [quick start](#6-quick-start) and the [retheme guide](RETHEME-GUIDE.md).
 
 ---
 
@@ -160,7 +160,9 @@ Plan **total spots at least equal to the number of teams**, so no team is left w
 
 ## 6. Quick start
 
-1. Install [Node](https://nodejs.org) and [clasp](https://github.com/google/clasp): `npm i -g @google/clasp`
+For step-by-step help, use [Start here](START-HERE.md) instead.
+
+1. Turn on the Apps Script API in your [Apps Script settings](https://script.google.com/home/usersettings). Install [Node](https://nodejs.org) and [clasp](https://github.com/google/clasp): `npm i -g @google/clasp`
 2. Copy the [`starter/`](starter/) folder into a new folder. It is a working example theme with fictional teams and facilitators. To start from the second theme instead, copy [`examples/holiday-workshop/`](examples/holiday-workshop/). Both follow the same rules.
 3. Log in and create a standalone script project:
 
@@ -168,6 +170,8 @@ Plan **total spots at least equal to the number of teams**, so no team is left w
    clasp login
    clasp create --type standalone --title "My Voting Game"
    ```
+
+   `clasp create` replaces `appsscript.json`. Copy the original back in before you push.
 
 4. Edit `Code.gs` with your teams, sessions and admins, and replace `ADMIN_KEY` with your own random string.
 5. Preview locally: `PORT=8791 node preview/server.js`, then open `http://localhost:8791/?page=vote&r=team-a`.
