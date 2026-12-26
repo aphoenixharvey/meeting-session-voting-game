@@ -1,0 +1,422 @@
+<!-- Theme and shared drawing code. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Marketing Delight palette. Every text pair here meets WCAG AA (4.5:1 or higher).
+       Coral only ever sits on teal. It never touches aqua or turquoise. */
+    --page:#a5e3dc;        /* aqua: the page */
+    --ink:#07414a;         /* teal: text on aqua or white */
+    --panel:#07414a;       /* teal: stations, cards, banner */
+    --deep:#05343b;        /* dark teal: text on coral, light string */
+    --soft:#a5e3dc;        /* aqua: highlighted text on teal */
+    --accent:#ff8c66;      /* coral: buttons on teal */
+    --trim:#4cc4bb;        /* turquoise: decoration only, never text */
+    --card:#ffffff;        /* signs and labels */
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; max-width:100%; overflow-x:hidden; }
+  body { font-family:'Figtree',Verdana,sans-serif; color:var(--ink); background:var(--page); }
+  :focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+  .bench :focus-visible, .modal :focus-visible, .card :focus-visible { outline-color:#fff; }
+  h1,h2,h3,.serif { font-family:Georgia,Gelasio,serif; font-weight:700; }
+  .snow { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+  .snow i { position:absolute; top:-30px; font-style:normal; opacity:.8; line-height:1;
+    animation:fall linear infinite; }
+  .snow i.puff { border-radius:50%; filter:blur(.7px);
+    background:radial-gradient(circle at 35% 35%, #fff 0%, var(--pc) 72%); }
+  @keyframes fall { to { transform:translateY(110vh) rotate(360deg); } }
+  .lights { position:fixed; left:0; right:0; bottom:0; height:34px; z-index:5; pointer-events:none;
+    border-top:2px solid var(--trim); background:var(--deep); }
+  .lights b { position:absolute; top:6px; width:14px; height:20px; border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+    animation:twinkle 1.8s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity:1;  } 50% { opacity:.55; } }
+  .wrap { position:relative; z-index:1; max-width:1240px; margin:0 auto; padding:14px 18px 70px; }
+  .nav { position:relative; z-index:6; display:flex; gap:6px; justify-content:center; margin:0 0 10px; flex-wrap:wrap; }
+  .nav a { color:var(--ink); text-decoration:none; font-weight:700; font-size:14px; padding:7px 18px;
+    border-radius:999px; border:2px solid transparent; }
+  .nav a:hover { border-color:var(--trim); }
+  .nav a.on { background:var(--ink); color:#fff; }
+  .crest { text-align:center; margin:6px 0 18px; }
+  .crest .kicker { color:var(--ink); letter-spacing:.35em; font-size:12px; text-transform:uppercase; font-weight:600; }
+  .crest h1 { margin:6px 0 4px; font-size:clamp(28px,5vw,52px); color:var(--ink); }
+  .crest .rule { height:2px; width:min(420px,70%); margin:8px auto;
+    background:linear-gradient(90deg,transparent,var(--ink),transparent); }
+  .crest .sub { font-size:16px; }
+
+  .btn { cursor:pointer; border:0; border-radius:999px; padding:11px 22px; font-weight:800;
+    font-family:inherit; font-size:15px; color:#fff; background:var(--ink); }
+  .bench .btn, .modal .btn, .card .btn { color:var(--deep); background:var(--accent); box-shadow:0 4px 0 var(--deep); }
+  .btn:active { transform:translateY(2px); box-shadow:none; }
+  .btn[disabled] { opacity:.5; cursor:not-allowed; }
+  .modal .btn.ghost { background:transparent; color:#fff; border:2px solid #fff; box-shadow:none; }
+  .pause { display:block; margin:28px auto 0; padding:8px 16px; font-size:14px; }
+
+  /* ===== workshop tables ===== */
+  .benches { display:flex; flex-wrap:wrap; justify-content:center; gap:34px 22px; }
+  .bench { flex:1 1 310px; max-width:400px; min-width:0; position:relative; display:flex; flex-direction:column; align-items:center; padding:18px 16px 12px;
+    background:var(--panel); color:#fff; border-radius:20px; }
+  .bench.wide { flex:1 1 100%; max-width:none; }
+  .bench.dim .crew, .bench.dim .tabletop, .bench.dim .tablefront { opacity:.45; }
+  .sign { position:relative; width:92%; text-align:center; background:var(--card);
+    color:var(--ink); border-radius:12px; padding:9px 12px 10px; min-height:78px; display:flex; align-items:center; justify-content:center; box-shadow:0 5px 0 var(--trim); z-index:3; }
+  .sign::before, .sign::after { content:''; position:absolute; top:100%; width:5px; height:16px; background:var(--trim); }
+  .sign::before { left:18%; } .sign::after { right:18%; }
+  .sign .opt { font-size:11px; letter-spacing:.18em; text-transform:uppercase; font-weight:800; opacity:.75; }
+  .sign h2 { margin:2px 0 0; font-size:18px; line-height:1.15; }
+  .sign .sess { font-size:10px; letter-spacing:.1em; text-transform:uppercase; opacity:.65; font-weight:600; }
+  .subline { width:92%; min-height:32px; margin-top:18px; text-align:center; font-size:14px; line-height:1.3;
+    color:#fff; z-index:3; display:flex; align-items:flex-start; justify-content:center; padding:0 8px; }
+  .crew { position:relative; z-index:3; display:flex; justify-content:center; align-items:flex-end; gap:6px;
+    height:120px; margin-top:4px; margin-bottom:-22px; width:100%; }
+  .bubble { position:absolute; z-index:4; top:-6px; left:50%; transform:translateX(-50%); background:var(--card);
+    color:var(--ink); font-weight:800; font-size:14px; padding:6px 12px; border-radius:14px; white-space:nowrap;
+    box-shadow:0 4px 12px rgba(0,0,0,.4); animation:bob 2s ease-in-out infinite; }
+  .bubble::after { content:''; position:absolute; left:50%; top:100%; margin-left:-6px; border:6px solid transparent; border-top-color:var(--card); }
+  @keyframes bob { 50% { transform:translateX(-50%) translateY(-4px); } }
+  .tabletop { position:relative; z-index:2; width:100%; height:30px; border-radius:10px 10px 4px 4px;
+    background:linear-gradient(180deg,#fff 0%,#fff 70%,var(--trim) 100%);
+    box-shadow:0 -2px 0 rgba(255,255,255,.18) inset, 0 6px 14px rgba(0,0,0,.45); }
+  .tabletop .decor { position:absolute; bottom:22px; font-size:22px; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+  .tablefront { position:relative; z-index:1; width:94%; height:46px; margin-top:-2px;
+    background:repeating-linear-gradient(90deg, var(--trim) 0 20px, var(--card) 20px 40px);
+    border-radius:0 0 8px 8px; box-shadow:inset 0 10px 14px rgba(5,52,59,.3); }
+  .tablefront::before, .tablefront::after { content:''; position:absolute; top:100%; width:12px; height:14px; background:var(--trim); }
+  .tablefront::before { left:6%; } .tablefront::after { right:6%; }
+  .pair { display:flex; gap:2px; align-items:flex-end; padding:0 14px; position:relative; }
+  .pair + .pair::before { content:''; position:absolute; left:-1px; top:20px; bottom:0; border-left:2px dotted var(--soft); }
+  .bench.wide .crew { gap:0; flex-wrap:nowrap; }
+  .bench.wide .lot.n3 .sleigh { width:118px; height:66px; }
+  .bench.wide .lot.n3 .sleigh .sname { font-size:11px; }
+  .bench.wide .slot { max-width:23%; }
+  @media (max-width:760px) {
+    .bench.wide .elf.sm { width:9.2vw; height:10.2vw; }
+    .bench.wide .elf.sm .nm { font-size:8px; padding:1px 4px; }
+    .pair { padding:0 5px; }
+  }
+  .lot { display:flex; gap:12px; width:100%; margin-top:14px; justify-content:center; min-height:84px; }
+  .slot { flex:1; max-width:48%; min-height:78px; border:2px dashed var(--soft); border-radius:14px;
+    display:flex; align-items:center; justify-content:center; color:var(--soft);
+    font-size:12px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; overflow:hidden; position:relative; }
+  .slot.taken { border:2px solid transparent; background:rgba(255,255,255,.04); overflow:visible; }
+  .foot { margin-top:10px; min-height:48px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .foot .note { font-size:14px; }
+  .bench.mine { box-shadow:inset 0 0 0 4px var(--accent), 0 0 0 4px var(--panel); }
+
+  /* sleighs */
+  .sleigh { position:relative; width:118px; height:66px; }
+  .sleigh svg { width:100%; height:100%; overflow:visible; }
+  .sleigh .sname { position:absolute; left:14%; right:14%; top:44%; height:36%; display:flex; align-items:center;
+    justify-content:center; text-align:center; font-weight:800; font-size:12px; line-height:1; color:var(--ink); text-transform:none; letter-spacing:0; }
+  .lot.n3 { gap:8px; }
+  .lot.n3 .sleigh { width:92px; height:52px; }
+  .lot.n3 .sleigh .sname { font-size:11px; }
+  .sleigh { transform-origin:50% 0; }
+  .sleigh.arrive { animation:hangup 1.5s cubic-bezier(.3,.7,.4,1) both; }
+  @keyframes hangup {      /* the ornament drops in and swings on its hook */
+    0% { transform:translateY(-150px) rotate(-8deg); opacity:0; }
+    20% { opacity:1; }
+    55% { transform:translateY(8px) rotate(6deg); }
+    75% { transform:translateY(-3px) rotate(-3deg); }
+    100% { transform:translateY(0) rotate(0); opacity:1; } }
+
+  /* elves (flip back -> front) */
+  .elf { width:96px; height:106px; perspective:600px; flex:none; position:relative; }
+  .elf.sm { width:78px; height:86px; }
+  .elf-inner { position:relative; width:100%; height:100%; transform-style:preserve-3d;
+    transition:transform .9s cubic-bezier(.3,1.4,.5,1); }
+  .elf.flipped .elf-inner { transform:rotateY(180deg); }
+  .elf-face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    clip-path:inset(-14px -14px 20px -14px); }
+  .elf-front { transform:rotateY(180deg); }
+  .elf svg { width:100%; height:100%; overflow:visible; }
+  .elf .nm { position:absolute; left:50%; bottom:-14px; transform:translateX(-50%); z-index:3; font-size:12px;
+    white-space:nowrap; background:var(--card); color:var(--ink); padding:1px 8px; border-radius:8px;
+    opacity:0; transition:opacity .4s .6s; font-weight:800; }
+  .elf.flipped .nm { opacity:1; }
+  .elf.sm .nm { font-size:11px; }
+
+  /* toasts, modal */
+  .toast { position:fixed; left:50%; bottom:50px; transform:translateX(-50%); z-index:50;
+    background:var(--deep); color:#fff; border:2px solid #fff; padding:12px 20px; border-radius:12px; font-weight:600;
+    box-shadow:0 8px 24px rgba(0,0,0,.5); display:none; max-width:90vw; }
+  .modal-bg { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; border:0;
+    background:rgba(5,52,59,.8); align-items:center; justify-content:center; padding:16px; }
+  .modal-bg[open] { display:flex; }
+  .modal-bg::backdrop { background:transparent; }
+  .modal { background:var(--panel); color:#fff;
+    border-radius:20px; padding:24px; max-width:420px; text-align:center; }
+  .modal h2 { margin:0 0 8px; color:var(--soft); }
+  .modal .row { display:flex; gap:10px; justify-content:center; margin-top:16px; }
+  .confetti { position:fixed; top:-12px; z-index:60; pointer-events:none; font-size:18px;
+    animation:conf 2.6s ease-in forwards; }
+  @keyframes conf { to { transform:translate(var(--dx),105vh) rotate(720deg); opacity:.9; } }
+
+  /* "Pause motion" button, and the system setting for reduced motion */
+  .still .snow i, .still .lights b, .still .bubble { animation-play-state:paused; }
+  @media (prefers-reduced-motion:reduce) {
+    .snow i, .lights b, .bubble, .sleigh.arrive, .banner.pop { animation:none !important; }
+    .snow, .pause { display:none; }
+    .elf-inner, .elf .nm { transition:none; }
+  }
+</style>
+
+<script>
+  // ---------- cotton candy puffs + lights ----------
+  // (function names kept from the original theme so every page still calls startSnow())
+  function startSnow() {
+    var s = document.createElement('div'); s.className = 'snow'; s.setAttribute('aria-hidden', 'true');
+    var cols = ['#ffffff', '#4cc4bb', '#ffffff', '#d9f4f1'];
+    for (var i = 0; i < 26; i++) {
+      var f = document.createElement('i');
+      var size = 10 + Math.random() * 18;
+      f.className = 'puff'; f.style.setProperty('--pc', cols[i % cols.length]);
+      f.style.width = size + 'px'; f.style.height = size + 'px';
+      f.style.left = (Math.random() * 100) + 'vw';
+      f.style.animationDuration = (9 + Math.random() * 12) + 's';
+      f.style.animationDelay = (-Math.random() * 14) + 's';
+      s.appendChild(f);
+    }
+    document.body.appendChild(s);
+    startLights();
+    // WCAG 2.2.2: anyone can stop decoration that keeps moving
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn pause'; b.textContent = 'Pause motion';
+    b.onclick = function () { b.textContent = document.body.classList.toggle('still') ? 'Play motion' : 'Pause motion'; };
+    (document.querySelector('main') || document.body).appendChild(b);
+  }
+  function startLights() {
+    var l = document.createElement('div'); l.className = 'lights'; l.setAttribute('aria-hidden', 'true');
+    var cols = ['#ff8c66', '#ffffff', '#4cc4bb', '#ffffff'];
+    var n = Math.ceil(window.innerWidth / 54);
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('b');
+      b.style.left = ((i + .5) / n * 100) + '%';
+      b.style.background = cols[i % 4]; b.style.color = cols[i % 4];
+      b.style.animationDelay = (-(i % 5) * .4) + 's';
+      l.appendChild(b);
+    }
+    document.body.appendChild(l);
+  }
+  function confetti(n) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var bits = ['🍬','🎄','🎁'];
+    for (var i = 0; i < (n || 40); i++) {
+      var c = document.createElement('span'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
+      c.textContent = bits[Math.floor(Math.random() * bits.length)];
+      c.style.left = (Math.random() * 100) + 'vw';
+      c.style.setProperty('--dx', ((Math.random() - .5) * 200) + 'px');
+      c.style.animationDelay = (Math.random() * .5) + 's';
+      document.body.appendChild(c);
+      setTimeout(function (el) { el.remove(); }.bind(null, c), 3600);
+    }
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 4200);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
+
+  // ---------- the facilitators ----------
+  // Illustrated tree facilitator, chest-up (they stand behind their station counter).
+  // Back view = turned away. Front view = the reveal, holding cotton candy. Art lives
+  // here so a custom design can replace trimmerSvg() without touching anything else.
+  // (CSS classes and elfHtml() keep the original "elf" names so the pages still work.)
+  // In this order, coral never lands beside turquoise.
+  var SWEATER = ['#ff8c66', '#ffffff', '#4cc4bb', '#ffffff', '#d8432b'];
+  var HATCOL  = ['#ff8c66', '#ff8c66', '#4cc4bb', '#4cc4bb', '#d8432b'];
+  var HAIR  = ['#3a2415', '#6b4226', '#b8864e', '#2a1a12', '#8a4b2a'];
+  var SKINS = ['#f2c9a5', '#dfb28a', '#c68e63', '#a8704a', '#8a5a3a'];
+  var SKIN_SHADES = ['#dba97f', '#c98f66', '#ad7249', '#8e5a38', '#744630'];
+  function shadeHex(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = Math.min(255, Math.round((n >> 16 & 255) * f)), g = Math.min(255, Math.round((n >> 8 & 255) * f)),
+        b = Math.min(255, Math.round((n & 255) * f));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  // look = appearance profile from the server (null until the facilitator is revealed):
+  // { c, skin, hair, style, bangs, glasses:{t,c,w}, beard, ear, lip }. See LOOKS in Code.gs.
+  function trimmerSvg(i, side, look) {
+    look = look || {};
+    var c = look.c != null ? look.c : i % 5;
+    var sw = SWEATER[c % 5], hc = HATCOL[c % 5];
+    var trim = sw === '#ffffff' ? hc : '#ffffff';
+    var k = (i * 3 + 1) % 5;
+    var skin = look.skin || SKINS[k], shade = shadeHex(skin, .88);
+    var hair = look.hair || HAIR[(i * 2 + 1) % 5], hairDark = shadeHex(hair, .72);
+    var style = look.style || 'short';
+    var longish = style === 'long' || style === 'wavy' || style === 'braids' || style === 'mid';
+    var len = look.len || (style === 'mid' ? 'mid' : 'long');   // 'bob' | 'mid' | 'long'
+    var bottom = len === 'bob' ? 76 : len === 'mid' ? 90 : 102;
+    var xl = len === 'bob' ? 22 : len === 'mid' ? 21 : 19, xr = 100 - xl, dr = bottom - 4;
+    var zig = 'M14 98'; for (var z = 0; z < 6; z++) zig += ' l6 -5 l6 5';
+    var body = '<path d="M10 110 Q12 82 50 78 Q88 82 90 110 Z" fill="' + sw + '"/>' +
+      '<path d="M10 110 Q12 82 50 78 Q88 82 90 110" fill="none" stroke="rgba(5,52,59,.25)" stroke-width="2"/>' +
+      '<path d="' + zig + '" fill="none" stroke="' + trim + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M30 84 Q50 98 70 84 L66 79 Q50 91 34 79 Z" fill="' + trim + '"/>';
+    var hat = '<path d="M26 40 Q34 4 80 4 Q62 14 74 40 Z" fill="' + hc + '"/>' +
+      '<rect x="23" y="34" width="54" height="11" rx="5.5" fill="#ffffff"/>' +
+      '<circle cx="80" cy="5" r="6.5" fill="#ffffff"/>';
+    var ears = '<circle cx="27" cy="60" r="5" fill="' + skin + '"/><circle cx="73" cy="60" r="5" fill="' + skin + '"/>';
+    // long hair: one mass behind the head (and over the shoulders from the back)
+    var mass = '<path d="M22 58 Q21 36 50 33 Q79 36 78 58 L' + xr + ' ' + bottom + ' L' + xl + ' ' + bottom + ' Z" fill="' + hair + '"/>';
+    var tex = '';
+    if (style === 'braids') {
+      for (var q = 0; q < 6; q++) {
+        var x = 26 + q * 9.6;
+        tex += '<path d="M' + x + ' 62 L' + (x - 1 + (q % 2) * 2) + ' ' + bottom + '" stroke="' + hairDark + '" stroke-width="1.8" fill="none" opacity=".75"/>';
+      }
+    } else if (style === 'wavy') {
+      tex = '<path d="M27 68 Q23 80 27 94 M73 68 Q77 80 73 94 M38 64 Q35 80 38 96 M62 64 Q65 80 62 96" stroke="#fff" stroke-width="2" fill="none" opacity=".2"/>';
+    }
+    if (side === 'back') {
+      var head = longish ? mass + tex : '<circle cx="50" cy="58" r="23" fill="' + hair + '"/>';
+      return '<svg viewBox="0 0 100 110" aria-hidden="true">' + body + (longish ? '' : ears) + head + hat + '</svg>';
+    }
+    // front view: long hair frames the face and falls over the shoulders
+    var behind = longish ? mass : '';
+    var drape = longish
+      ? '<path d="M28 58 Q23 ' + (58 + (dr - 58) * .55) + ' 25 ' + dr + ' L37 ' + dr + ' Q35 ' + (62 + (dr - 62) * .5) + ' 34 62 Z" fill="' + hair + '"/>' +
+        '<path d="M72 58 Q77 ' + (58 + (dr - 58) * .55) + ' 75 ' + dr + ' L63 ' + dr + ' Q65 ' + (62 + (dr - 62) * .5) + ' 66 62 Z" fill="' + hair + '"/>' : '';
+    var fringe;
+    if (look.bangs) fringe = '<path d="M26 58 Q24 40 50 40 Q76 40 74 58 Q70 49 62 47 Q50 52 38 47 Q30 49 26 58Z" fill="' + hair + '"/>';
+    else if (longish) fringe = '<path d="M26 58 Q28 42 50 41 Q72 42 74 58 Q66 46 50 50 Q34 46 26 58Z" fill="' + hair + '"/>';
+    else fringe = '<path d="M28 52 Q38 42 50 47 Q62 42 72 52 Q70 44 50 40 Q30 44 28 52Z" fill="' + hair + '"/>';
+    var beard = '', mouthY = 70;
+    if (look.beard) {
+      beard = '<path d="M27 60 Q28 88 50 90 Q72 88 73 60 Q68 74 50 75 Q32 74 27 60Z" fill="' + look.beard + '"/>' +
+        '<path d="M40 69 Q50 65 60 69 Q55 73 50 72 Q45 73 40 69Z" fill="' + look.beard + '"/>';
+      mouthY = 74;
+    }
+    var lip = look.lip || '#8a3b2a';
+    var specs = '';
+    if (look.glasses) {
+      var g = look.glasses;
+      if (g.t === 'square') {
+        specs = '<rect x="34.5" y="51.5" width="14.5" height="12" rx="3.5" fill="none" stroke="' + g.c + '" stroke-width="' + g.w + '"/>' +
+          '<rect x="51" y="51.5" width="14.5" height="12" rx="3.5" fill="none" stroke="' + g.c + '" stroke-width="' + g.w + '"/>' +
+          '<path d="M49 56 L51 56 M34.5 55 L29 53 M65.5 55 L71 53" stroke="' + g.c + '" stroke-width="' + g.w + '" fill="none"/>';
+      } else {
+        specs = '<circle cx="42" cy="58" r="7.2" fill="none" stroke="' + g.c + '" stroke-width="' + g.w + '"/>' +
+          '<circle cx="58" cy="58" r="7.2" fill="none" stroke="' + g.c + '" stroke-width="' + g.w + '"/>' +
+          '<path d="M49 57 Q50 55.5 51 57 M34.8 57 L29 55 M65.2 57 L71 55" stroke="' + g.c + '" stroke-width="' + g.w + '" fill="none"/>';
+      }
+    }
+    var ear = '';
+    if (look.ear === 'drop') ear = '<circle cx="28" cy="72" r="2.6" fill="' + (look.earc || '#ffffff') + '"/><circle cx="72" cy="72" r="2.6" fill="' + (look.earc || '#ffffff') + '"/>' +
+      '<path d="M28 66 L28 70 M72 66 L72 70" stroke="#e3c27a" stroke-width="1" fill="none"/>';
+    else if (look.ear === 'stud') ear = '<circle cx="28" cy="66" r="2.2" fill="#e3c27a"/><circle cx="72" cy="66" r="2.2" fill="#e3c27a"/>';
+    else if (look.ear === 'hoop') ear = '<circle cx="28" cy="70" r="4" fill="none" stroke="#e3c27a" stroke-width="1.6"/><circle cx="72" cy="70" r="4" fill="none" stroke="#e3c27a" stroke-width="1.6"/>';
+    else if (look.ear === 'statement') ear = '<circle cx="27" cy="69" r="4.2" fill="#2a2a36"/><circle cx="73" cy="69" r="4.2" fill="#2a2a36"/>' +
+      '<path d="M25 72 L24 79 M27 73 L27 80 M29 72 L30 79 M71 72 L70 79 M73 73 L73 80 M75 72 L76 79" stroke="#f1d9a0" stroke-width="1.3" fill="none"/>';
+    var face =
+      '<circle cx="50" cy="58" r="23" fill="' + skin + '"/>' + beard + fringe +
+      '<path d="M36 51 Q41 48 46 50" stroke="' + hairDark + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M54 50 Q59 48 64 51" stroke="' + hairDark + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="42" cy="58" rx="2.8" ry="3.4" fill="#2b1a10"/><ellipse cx="58" cy="58" rx="2.8" ry="3.4" fill="#2b1a10"/>' +
+      '<circle cx="43" cy="56.8" r="1" fill="#fff"/><circle cx="59" cy="56.8" r="1" fill="#fff"/>' +
+      '<ellipse cx="50" cy="64" rx="2.6" ry="2" fill="' + shade + '"/>' +
+      '<path d="M42 ' + mouthY + ' Q50 ' + (mouthY + 7) + ' 58 ' + mouthY + '" stroke="' + lip + '" stroke-width="' + (look.lip ? 3 : 2.2) + '" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="35" cy="67" r="4.4" fill="#f08aa8" opacity=".45"/><circle cx="65" cy="67" r="4.4" fill="#f08aa8" opacity=".45"/>' + specs + ear;
+    // the payoff: a cloud of cotton candy on a paper cone, held up beside the face
+    var cool = c % 5 === 2 || c % 5 === 3;
+    var pc = cool ? '#4cc4bb' : '#ff8c66', pc2 = cool ? '#a5e3dc' : '#ffb59b';
+    var treat =
+      '<path d="M82 100 L88 70 L94 100 Z" fill="#ffffff" stroke="#07414a" stroke-width="1.2"/>' +
+      '<path d="M84 92 L92 92 M85.5 84 L90.5 84" stroke="' + pc + '" stroke-width="2"/>' +
+      '<g fill="' + pc + '"><circle cx="88" cy="60" r="11"/><circle cx="78" cy="67" r="8"/><circle cx="98" cy="67" r="8"/></g>' +
+      '<circle cx="86" cy="55" r="6" fill="' + pc2 + '"/>' +
+      '<circle cx="88" cy="88" r="4.5" fill="' + skin + '"/>';
+    return '<svg viewBox="0 0 100 110" aria-hidden="true">' + behind + body + drape + (longish ? '' : ears) + face + hat + treat + '</svg>';
+  }
+  function elfSvg(i, side, look) { return trimmerSvg(i, side, look); }
+  // p = { name } (name is null until revealed). size: undefined | 'sm'
+  function elfHtml(p, i, flipped, size) {
+    return '<div class="elf' + (flipped ? ' flipped' : '') + (size ? ' ' + size : '') + '" data-i="' + i + '">' +
+      '<div class="elf-inner"><div class="elf-face elf-back">' + elfSvg(i, 'back', p.look) + '</div>' +
+      '<div class="elf-face elf-front">' + elfSvg(i, 'front', p.look) + '</div></div>' +
+      '<span class="nm">' + esc(p.name || '') + '</span></div>';
+  }
+  function namesList(names) {
+    if (names.length < 2) return names.join('');
+    return names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1];
+  }
+
+  // ---------- hanging ornament + station ----------
+  // Each group's marker is an ornament with its name on a ribbon label, in a color
+  // picked from the name so groups look distinct. (Function and CSS class names keep
+  // the original "sleigh" naming so every page still works.)
+  var ORN_BODY = ['#ff8c66', '#4cc4bb', '#ffffff', '#a5e3dc', '#d8432b'];
+  var ORN_DARK = ['#ffffff', '#ffffff', '#4cc4bb', '#07414a', '#ffffff'];
+  function sleighHtml(regionName, arrive, mine) {
+    var n = 0; String(regionName).split('').forEach(function (ch) { n += ch.charCodeAt(0); });
+    var body = ORN_BODY[n % 5], dark = ORN_DARK[n % 5];
+    return '<div class="sleigh' + (arrive ? ' arrive' : '') + (mine ? ' mine' : '') + '">' +
+      '<svg viewBox="0 0 118 66" aria-hidden="true">' +
+      '<circle cx="59" cy="5" r="4" fill="none" stroke="#a5e3dc" stroke-width="2"/>' +
+      '<rect x="52" y="8" width="14" height="8" rx="2" fill="#ffffff"/>' +
+      '<circle cx="59" cy="40" r="25" fill="' + body + '" stroke="' + dark + '" stroke-width="1.5"/>' +
+      '<path d="M37 28 Q59 20 81 28 M37 52 Q59 60 81 52" stroke="' + dark + '" stroke-width="3" fill="none"/>' +
+      '<ellipse cx="48" cy="27" rx="5" ry="9" fill="#fff" opacity=".4" transform="rotate(-25 48 27)"/>' +
+      '<rect x="16" y="29" width="86" height="24" rx="12" fill="#ffffff" stroke="' + dark + '" stroke-width="2"/>' +
+      '</svg><div class="sname">' + esc(regionName) + '</div></div>';
+  }
+  var DECOR = [['🎄', '4%'], ['🍬', '84%'], ['🎁', '72%']];
+  /**
+   * One tree trimming station.
+   * cfg: { claim: this viewer's own claim | null, arrive: {seq:true}, flipped(i), onlyIdx, foot, bubble, dim }
+   */
+  function benchHtml(s, o, cfg) {
+    var full = o.taken.length >= o.seats;
+    var mineHere = cfg.claim && cfg.claim.optionId === o.id;
+    var claims = s.claims.filter(function (c) { return c.optionId === o.id; })
+      .sort(function (a, b) { return a.seq - b.seq; });
+    var idxs = cfg.onlyIdx || o.presenters.map(function (_, i) { return i; });
+    var wide = o.presenters.length > 4;
+    var els = idxs.map(function (i) {
+      return elfHtml(o.presenters[i], i, cfg.flipped(i), o.presenters.length > 3 && !cfg.onlyIdx ? 'sm' : '');
+    });
+    var elves = '';
+    var grouped = o.groups && o.groups.some(function (n) { return n > 1; });
+    if (grouped && !cfg.onlyIdx) {   // keep each spot's facilitators together so you can see who works as a team
+      var at = 0;
+      o.groups.forEach(function (n) { elves += '<div class="pair">' + els.slice(at, at + n).join('') + '</div>'; at += n; });
+    } else elves = els.join('');
+    var slots = '';
+    for (var k = 0; k < o.seats; k++) {
+      var c = claims[k];
+      slots += c
+        ? '<div class="slot taken">' + sleighHtml(regionName(s, c.regionId), cfg.arrive && cfg.arrive[c.seq],
+            cfg.claim && cfg.claim.regionId === c.regionId) + '</div>'
+        : '<div class="slot"><span>open spot</span></div>';
+    }
+    var decor = DECOR.map(function (d) {
+      return '<span class="decor" aria-hidden="true" style="left:' + d[1] + '">' + d[0] + '</span>'; }).join('');
+    return '<div class="bench' + (mineHere ? ' mine' : '') + (cfg.dim ? ' dim' : '') + (full ? ' full' : '') + (wide ? ' wide' : '') + '" data-id="' + o.id + '">' +
+      '<div class="sign"><h2>' + esc(o.title) + '</h2></div>' +
+      '<div class="subline">' + esc(o.sub || '') + '</div>' +
+      '<div class="crew">' + (cfg.bubble ? '<div class="bubble">' + cfg.bubble + '</div>' : '') + elves + '</div>' +
+      '<div class="tabletop">' + decor + '</div><div class="tablefront"></div>' +
+      '<div class="lot' + (o.seats > 2 ? ' n3' : '') + (wide ? ' wide' : '') + '">' + slots + '</div>' +
+      '<div class="foot">' + (cfg.foot || '') + '</div></div>';
+  }
+
+  // themed title plus plain description, for places without a sign
+  function fullTitle(o) { return o.sub ? o.title + ' (' + o.sub + ')' : o.title; }
+
+  function regionName(state, id) {
+    for (var i = 0; i < state.regions.length; i++) if (state.regions[i].id === id) return state.regions[i].name;
+    return id;
+  }
+  function optionById(state, id) {
+    for (var i = 0; i < state.options.length; i++) if (state.options[i].id === id) return state.options[i];
+  }
+  function api(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (res, rej) {
+      var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+      r[fn].apply(r, args);
+    });
+  }
+</script>

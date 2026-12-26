@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <!-- Teams view: read-only watch screen, no facilitator names. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <?!= include_('shared') ?>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1 id="title"></h1>
+      <p class="intro">Watch the benches fill up. To pick one, open your own team's link.</p>
+    </header>
+    <h2 class="vh">Benches</h2>
+    <div class="stations" id="stations"></div>
+  </main>
+  <script>
+    var boot = <?!= boot ?>;
+    drawChrome(boot);
+    $('title').textContent = boot.title;
+    watchState({ view: 'regions' }, function (state) {
+      $('stations').innerHTML = state.options.map(function (o) { return drawStation(o); }).join('');
+    });
+  </script>
+</body>
+</html>

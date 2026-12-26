@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <!-- Team view: one team picks one session. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <?!= include_('shared') ?>
+  <style>
+    #reveal { text-align: center; }
+    #reveal .cast { display: flex; justify-content: center; gap: 12px; background: var(--panel); border-radius: 10px; padding: 16px 16px 0; border-bottom: 14px solid var(--accent-ink); }
+    #reveal .flip { width: 150px; min-width: 0; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <p class="who" id="who"></p>
+      <h1 id="title"></h1>
+      <p class="intro" id="intro">Pick one bench for your team. Spots go to the first teams to claim them, and your choice is final.</p>
+    </header>
+    <div class="banner" id="success" role="status" hidden></div>
+    <h2 class="vh">Benches</h2>
+    <div class="stations" id="stations"></div>
+  </main>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <p id="confirm-error" role="alert"></p>
+    <div class="row">
+      <button class="btn" id="yes" type="button">Pull up here</button>
+      <button class="btn quiet" id="no" type="button">Keep looking</button>
+    </div>
+  </dialog>
+
+  <dialog id="reveal" aria-labelledby="reveal-title">
+    <div class="cast" id="cast"></div>
+    <div class="late">
+      <h2 id="reveal-title" style="margin-top:18px"></h2>
+      <p id="reveal-text"></p>
+      <div class="row" style="justify-content:center"><button class="btn" id="close" type="button">Back to the workshop</button></div>
+    </div>
+  </dialog>
+
+  <script>
+    var boot = <?!= boot ?>;
+    drawChrome(boot);
+    $('title').textContent = boot.title;
+
+    var team = boot.team, picked = null, current = null, watcher = null;
+
+    function mineIn(state) {
+      return claimsOf(state).filter(function (c) { return c.spot.team.id === team.id; })[0] || null;
+    }
+    function heading(names) { return listNames(names) + (names.length > 1 ? ' are' : ' is') + ' heading your way!'; }
+
+    function draw(state) {
+      current = state;
+      var mine = mineIn(state);
+      $('intro').hidden = !!mine;
+      $('success').hidden = !mine;
+      if (mine) {
+        $('success').innerHTML = '<h2>' + esc(heading(namesOf(mine.spot))) + '</h2><p>' + esc(team.name) +
+          ' is locked in at ' + esc(mine.option.title) + ': ' + esc(mine.option.session) + '.</p>';
+      }
+      $('stations').innerHTML = state.options.map(function (o) {
+        return drawStation(o, { mine: team.id, action: mine ? null : function (opt) {
+          return openCount(opt)
+            ? '<button class="btn" type="button" id="pick-' + esc(opt.id) + '" data-pick="' + esc(opt.id) + '" aria-label="Pull up here: ' + esc(opt.title) + '">Pull up here</button>'
+            : '<button class="btn" type="button" disabled>Full</button>';
+        } });
+      }).join('');
+    }
+
+    function reveal(mine) {
+      var names = namesOf(mine.spot);
+      $('cast').innerHTML = mine.spot.people.map(function (p) {
+        return '<div class="flip go"><div class="back">' + drawPerson(p.look, 'back') + '</div><div class="front">' + drawPerson(p.look, 'front') + '</div></div>';
+      }).join('');
+      $('reveal-title').textContent = heading(names);
+      $('reveal-text').textContent = 'Your session: ' + mine.option.session + '.';
+      $('reveal').showModal();
+    }
+
+    $('stations').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pick]');
+      if (!b) return;
+      picked = current.options.filter(function (o) { return o.id === b.dataset.pick; })[0];
+      $('confirm-title').textContent = 'Pull up at ' + picked.title + '?';
+      $('confirm-text').textContent = 'This locks in "' + picked.session + '" for all of ' + team.name + '. You can\'t change it afterward.';
+      $('confirm-error').textContent = '';
+      $('yes').hidden = false;
+      $('confirm').showModal();
+    });
+    $('no').addEventListener('click', function () { $('confirm').close(); });
+    $('close').addEventListener('click', function () { $('reveal').close(); });
+
+    $('yes').addEventListener('click', function () {
+      $('yes').disabled = $('no').disabled = true;
+      $('yes').textContent = 'Pulling up...';
+      api('claimSeat', { r: team.id, optionId: picked.id }).then(function (res) {
+        if (res.state) watcher.show(res.state);
+        if (res.ok) { $('confirm').close(); reveal(mineIn(res.state)); return; }
+        $('yes').hidden = res.reason !== 'busy';
+        $('confirm-error').textContent = {
+          full: 'Another team just took the last spot here. Pick a different bench.',
+          already: 'Someone on your team already locked in a bench. Close this to see it.',
+          busy: 'A lot of teams are pulling up at once. Try again.'
+        }[res.reason] || 'That bench is no longer available. Reload the page and pick again.';
+      }, function () {
+        $('confirm-error').textContent = 'The connection dropped, so your pick may or may not have gone through. Close this and check the page before trying again.';
+        $('yes').hidden = true;
+      }).then(function () {
+        $('yes').disabled = $('no').disabled = false;
+        $('yes').textContent = 'Pull up here';
+      });
+    });
+
+    if (team) {
+      $('who').textContent = team.name;
+      watcher = watchState({ view: 'vote', r: team.id }, draw);
+    } else {
+      $('intro').textContent = 'This link doesn\'t match a team. Ask your host for your team\'s link.';
+    }
+  </script>
+</body>
+</html>

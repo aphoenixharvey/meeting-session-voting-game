@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <base target="_top">
+  <?!= include('shared') ?>
+  <style>
+    .layout { display:grid; grid-template-columns:1fr 300px; gap:22px; align-items:start; }
+    @media (max-width:1100px){ .layout{ grid-template-columns:1fr; } }
+    .layout > .benches { min-width:0; }
+    .banner { min-height:116px; border-radius:20px; margin-bottom:22px; padding:18px 22px; text-align:center;
+      background:var(--panel); color:#fff;
+      display:flex; flex-direction:column; justify-content:center; align-items:center; transition:all .3s; }
+    .banner .lead { color:var(--soft); letter-spacing:.3em; text-transform:uppercase; font-size:15px; font-weight:600; }
+    .banner .big { font-family:Georgia,Gelasio,serif; font-weight:700; font-size:clamp(26px,4.2vw,50px);
+      color:#fff; margin:6px 0 2px; }
+    .banner .big b { color:var(--soft); }
+    .banner .small { font-size:17px; }
+    .banner .crew2 { display:flex; gap:22px; justify-content:center; margin:8px 0 22px; }
+    .banner.pop { animation:pop .9s ease; }
+    @keyframes pop { 0%{ transform:scale(.94);} 50%{ transform:scale(1.03);} 100%{ transform:scale(1);} }
+    .board { color:#fff; border-radius:18px; padding:14px; position:sticky; top:12px;
+      background:var(--panel); }
+    .board h2 { margin:0 0 10px; color:var(--soft); }
+    .rg { padding:8px 10px; border-radius:10px; margin-bottom:6px; background:var(--deep); font-size:14px; }
+    .rg.in { border:1px solid var(--trim); }
+    .rg .top { display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+    .rg .go { font-size:14px; color:var(--soft); margin-top:3px; }
+    .rg .wait { color:var(--soft); font-size:13px; font-weight:400; }
+    .count { text-align:center; margin-top:10px; color:var(--soft); font-weight:700; }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <?!= nav ?>
+  <div class="crest">
+    <div class="kicker">Your Event · Day 1</div>
+    <h1>The Tree Trimming Party</h1>
+    <div class="rule"></div>
+  </div>
+
+  <div class="banner" id="banner" role="status"></div>
+
+  <div class="layout">
+    <div class="benches" id="benches"></div>
+    <div class="board"><h2>Where to go</h2><div id="board"></div><div class="count" id="count"></div></div>
+  </div>
+</main>
+<div class="toast" id="toast" role="alert"></div>
+
+<script>
+  var KEY = <?!= JSON.stringify(key) ?>;
+  var STATE = null, lastSeq = null, queue = [], showing = false, FLIPPED = {}, SEEN = null, SIG = '';
+
+  function idleBanner() {
+    var b = document.getElementById('banner');
+    b.className = 'banner';
+    b.innerHTML = '<div class="lead">Ready to trim…</div><div class="big">Waiting for the first ornament</div>' +
+      '<div class="small">Teams are choosing their tree trimming stations now.</div>';
+  }
+  function elfKey(o, i) { return o.id + ':' + i; }
+
+  function renderBenches() {
+    var arrive = {}, toFlip = [];
+    STATE.claims.forEach(function (c) { if (SEEN && !SEEN[c.seq]) arrive[c.seq] = true; });
+    SEEN = SEEN || {};
+    STATE.claims.forEach(function (c) { SEEN[c.seq] = true; });
+    document.getElementById('benches').innerHTML = STATE.options.map(function (o) {
+      var chips = o.taken.length ? '' : '';
+      return benchHtml(STATE, o, {
+        claim: null, arrive: arrive,
+        flipped: function (i) {
+          var k = elfKey(o, i), revealed = !!o.presenters[i].name;
+          if (revealed && !FLIPPED[k]) toFlip.push(k);
+          return revealed && FLIPPED[k];
+        },
+        foot: o.taken.length >= o.seats ? '<div class="note">Station is full</div>'
+          : '<div class="note">' + (o.seats - o.taken.length) + ' of ' + o.seats + ' spots open</div>'
+      });
+    }).join('');
+    toFlip.forEach(function (k, n) {
+      FLIPPED[k] = true;
+      setTimeout(function () {                         // ornament drops in, then the facilitator turns around
+        var parts = k.split(':');
+        var bench = document.querySelector('.bench[data-id="' + parts[0] + '"]');
+        var el = bench && bench.querySelectorAll('.elf')[+parts[1]];
+        if (el) el.classList.add('flipped');
+      }, 1500 + n * 150);
+    });
+  }
+
+  function renderBoard() {
+    var by = {};
+    STATE.claims.forEach(function (c) { by[c.regionId] = c; });
+    document.getElementById('board').innerHTML = STATE.regions.map(function (r) {
+      var c = by[r.id];
+      if (!c) return '<div class="rg"><div class="top"><span>' + esc(r.name) + '</span><span class="wait">choosing…</span></div></div>';
+      var o = optionById(STATE, c.optionId);
+      var who = namesList(c.assigned.map(function (i) { return o.presenters[i].name || ''; }));
+      return '<div class="rg in"><div class="top"><span>' + esc(r.name) + '</span><span>' + esc(o.title) + '</span></div>' +
+        '<div class="go">→ ' + esc(who) + '</div></div>';
+    }).join('');
+    document.getElementById('count').textContent = STATE.claims.length + ' of ' + STATE.regions.length + ' teams locked in';
+  }
+
+  function announce(c) {
+    var o = optionById(STATE, c.optionId), b = document.getElementById('banner');
+    var who = namesList(c.assigned.map(function (i) { return o.presenters[i].name || ''; }));
+    var crew = c.assigned.map(function (i) { return elfHtml(o.presenters[i], i, false); }).join('');
+    b.className = 'banner pop';
+    b.innerHTML = '<div class="lead">' + esc(who) + ', you\'re up!</div>' +
+      '<div class="crew2">' + crew + '</div>' +
+      '<div class="big">Head to <b>' + esc(regionName(STATE, c.regionId)) + '</b>\'s room</div>' +
+      '<div class="small">' + esc(fullTitle(o)) + ' · ' + esc(regionName(STATE, c.regionId)) + ' is waiting for you</div>';
+    setTimeout(function () { b.querySelectorAll('.elf').forEach(function (e, i) {
+      setTimeout(function () { e.classList.add('flipped'); }, i * 200); }); }, 1500);
+    confetti(60);
+  }
+  function drain() {
+    if (showing) return;
+    var c = queue.shift();
+    if (!c) return;
+    showing = true; announce(c);
+    setTimeout(function () { showing = false; drain(); }, queue.length ? 4500 : 9000);
+  }
+
+  async function refresh() {
+    try {
+      STATE = await api('getState', 'presenter', KEY);
+      var maxSeq = STATE.claims.reduce(function (m, c) { return Math.max(m, c.seq); }, 0);
+      var sig = JSON.stringify(STATE.claims.map(function (c) { return c.seq; }));
+      if (lastSeq === null) {                  // first load: show existing state silently
+        lastSeq = maxSeq;
+        if (maxSeq) document.querySelector('#banner .big').textContent = 'Waiting for the next ornament';
+        SEEN = {}; STATE.claims.forEach(function (c) { SEEN[c.seq] = true; });
+        STATE.options.forEach(function (o) { o.presenters.forEach(function (p, i) {
+          if (p.name) FLIPPED[elfKey(o, i)] = true; }); });
+      } else if (maxSeq < lastSeq) {           // admin reset
+        lastSeq = 0; FLIPPED = {}; SEEN = {}; queue = []; showing = false; idleBanner();
+      }
+      STATE.claims.filter(function (c) { return c.seq > lastSeq; })
+        .sort(function (a, b) { return a.seq - b.seq; })
+        .forEach(function (c) { queue.push(c); });
+      lastSeq = Math.max(lastSeq, maxSeq);
+      if (sig !== SIG) { SIG = sig; renderBenches(); renderBoard(); }
+      drain();
+    } catch (e) { /* keep last view */ }
+  }
+  idleBanner(); startSnow(); refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

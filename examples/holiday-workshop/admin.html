@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <!-- Admin view: team links, staff list and reset. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <?!= include_('shared') ?>
+  <style>
+    .link { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 0; }
+    .link label { flex: 0 0 130px; }
+    .link input { flex: 1 1 200px; min-width: 0; background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: 8px; padding: 10px 12px; }
+    #short { background: var(--panel); color: var(--on-panel); border-radius: 8px; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1>Admin</h1>
+      <p class="intro">Post each team's link in that team's room. Keep this page off the shared screen, because it shows every facilitator.</p>
+    </header>
+    <p id="short" role="alert" hidden></p>
+    <section class="block" style="margin-top:0"><h2>Team links</h2><div id="links"></div></section>
+    <section class="block"><h2>Staff list</h2>
+      <div class="scroll" role="region" tabindex="0" aria-label="Table, scrolls sideways on small screens"><table>
+        <thead><tr><th scope="col">Session</th><th scope="col">Spot</th><th scope="col">Facilitator</th><th scope="col">Assigned to</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+    <section class="block"><h2>Reset</h2>
+      <p style="margin-bottom:14px">Clears every pick so you can start over after a rehearsal.</p>
+      <button class="btn quiet" id="reset" type="button">Reset the game</button>
+      <p id="done" role="status" style="margin-top:10px"></p>
+    </section>
+  </main>
+  <dialog id="sure" aria-labelledby="sure-title">
+    <h2 id="sure-title">Reset the game?</h2>
+    <p id="sure-text"></p>
+    <div class="row">
+      <button class="btn" id="yes" type="button">Reset the game</button>
+      <button class="btn quiet" id="no" type="button">Cancel</button>
+    </div>
+  </dialog>
+  <script>
+    var boot = <?!= boot ?>, linked = false, picks = 0;
+    drawChrome(boot);
+
+    var watcher = watchState({ view: 'admin', k: boot.k }, function (state) {
+      picks = claimsOf(state).length;
+      if (!linked) {
+        linked = true;
+        $('links').innerHTML = state.teams.map(function (t) {
+          return '<div class="link"><label for="l-' + esc(t.id) + '">' + esc(t.name) + '</label><input readonly id="l-' + esc(t.id) + '" value="' +
+            esc(boot.url + '?r=' + encodeURIComponent(t.id)) + '"><button class="btn" type="button" data-copy="l-' + esc(t.id) + '" aria-label="Copy the link for ' + esc(t.name) + '">Copy</button></div>';
+        }).join('');
+      }
+      var spots = state.options.reduce(function (n, o) { return n + o.spots.length; }, 0);
+      $('short').hidden = spots >= state.teams.length;
+      $('short').textContent = 'There are ' + spots + ' spots for ' + state.teams.length + ' teams. Add spots in Code.gs, or some teams will be left without one.';
+      $('rows').innerHTML = state.options.map(function (o) {
+        return o.spots.map(function (s, i) {
+          return '<tr><td>' + (i ? '' : esc(o.session)) + '</td><td>' + (i + 1) + '</td><td>' + esc(listNames(namesOf(s))) + '</td><td>' + (s.team ? esc(s.team.name) : 'Open') + '</td></tr>';
+        }).join('');
+      }).join('');
+    });
+
+    $('links').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]');
+      if (!b) return;
+      var box = $(b.dataset.copy);
+      box.select();                                    // works inside the Apps Script frame
+      var ok = document.execCommand('copy');
+      b.textContent = ok ? 'Copied' : 'Press Ctrl or Cmd+C';
+      setTimeout(function () { b.textContent = 'Copy'; }, 2000);
+    });
+
+    $('reset').addEventListener('click', function () {
+      $('sure-text').textContent = 'This clears ' + plural(picks, 'pick') + '. You can\'t undo it.';
+      $('sure').showModal();
+    });
+    $('no').addEventListener('click', function () { $('sure').close(); });
+    $('yes').addEventListener('click', function () {
+      $('yes').disabled = true;
+      api('resetGame', { k: boot.k }).then(function (res) {
+        if (res.state) watcher.show(res.state);
+        $('done').textContent = res.ok ? 'The game is reset. Every spot is open.' : 'The reset didn\'t go through. Try again.';
+      }, function () { $('done').textContent = 'The reset didn\'t go through. Try again.'; })
+        .then(function () { $('yes').disabled = false; $('sure').close(); });
+    });
+  </script>
+</body>
+</html>

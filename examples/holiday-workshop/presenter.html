@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <!-- Presenter view: the host screen. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <?!= include_('shared') ?>
+  <style>
+    .banner { padding: 26px 30px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .banner h1 { font-size: clamp(30px, 5vw, 58px); }
+    .banner p { font-size: clamp(18px, 2.2vw, 28px); }
+    .banner .cast { display: flex; }
+    .banner .cast svg { width: 96px; height: 120px; }
+    .banner .words { flex: 1 1 320px; min-width: 0; }
+    #list { font-size: 19px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="banner" id="latest" role="status"></div>
+    <section class="block" style="margin-top:0">
+      <h2>Where to go</h2>
+      <div class="scroll" role="region" tabindex="0" aria-label="Table, scrolls sideways on small screens"><table>
+        <thead><tr><th scope="col">Facilitator</th><th scope="col">Go to</th><th scope="col">Session</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table></div>
+    </section>
+    <section class="block"><h2>All benches</h2><div class="stations" id="stations"></div></section>
+  </main>
+  <script>
+    var boot = <?!= boot ?>;
+    drawChrome(boot);
+    watchState({ view: 'presenter', k: boot.k }, function (state) {
+      var claims = claimsOf(state), now = claims[0];
+      $('latest').innerHTML = now
+        ? '<div class="cast">' + now.spot.people.map(function (p) { return drawPerson(p.look, 'front'); }).join('') + '</div>' +
+          '<div class="words"><h1>' + esc(listNames(namesOf(now.spot))) + ', you\'re up!</h1><p>Head to ' + esc(now.spot.team.name) + '. Session: ' + esc(now.option.session) + '.</p></div>'
+        : '<div class="words"><h1>' + esc(boot.title) + '</h1><p>The benches are open. The first team to pull up will show here.</p></div>';
+      $('list').innerHTML = claims.length ? claims.map(function (c) {
+        return '<tr><td>' + esc(listNames(namesOf(c.spot))) + '</td><td><strong>' + esc(c.spot.team.name) + '</strong></td><td>' + esc(c.option.session) + '</td></tr>';
+      }).join('') : '<tr><td colspan="3">No teams have picked yet.</td></tr>';
+      $('stations').innerHTML = state.options.map(function (o) { return drawStation(o); }).join('');
+    });
+  </script>
+</body>
+</html>

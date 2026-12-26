@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <!-- Status view: progress board. Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <?!= include_('shared') ?>
+  <style>
+    .tiles { display: flex; flex-wrap: wrap; gap: 12px 48px; }
+    .tiles strong { display: block; font: 700 46px/1.1 var(--display); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top"><h1>Status</h1></header>
+    <div class="tiles" id="tiles"></div>
+    <section class="block"><h2>Still to pick</h2><p id="waiting"></p></section>
+    <section class="block"><h2>Who went where</h2>
+      <div class="scroll" role="region" tabindex="0" aria-label="Table, scrolls sideways on small screens"><table>
+        <thead><tr><th scope="col">Session</th><th scope="col">Spot</th><th scope="col">Team</th><th scope="col">Facilitator</th><th scope="col">Locked in</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+  </main>
+  <script>
+    var boot = <?!= boot ?>;
+    drawChrome(boot);
+    watchState({ view: 'status', k: boot.k }, function (state) {
+      var done = state.teams.filter(function (t) { return t.done; }).length;
+      var left = state.options.reduce(function (n, o) { return n + openCount(o); }, 0);
+      var full = state.options.filter(function (o) { return !openCount(o); }).length;
+      $('tiles').innerHTML = [[done + ' of ' + state.teams.length, 'teams locked in'], [left, 'spots left'], [full + ' of ' + state.options.length, 'benches full']]
+        .map(function (t) { return '<div><strong>' + t[0] + '</strong>' + t[1] + '</div>'; }).join('');
+      var waiting = state.teams.filter(function (t) { return !t.done; }).map(function (t) { return t.name; });
+      $('waiting').textContent = waiting.length ? listNames(waiting) : 'Every team has picked.';
+      $('rows').innerHTML = state.options.map(function (o) {
+        return o.spots.map(function (s, i) {
+          return '<tr><td>' + (i ? '' : esc(o.session)) + '</td><td>' + (i + 1) + '</td><td>' + (s.team ? esc(s.team.name) : 'Open') + '</td><td>' +
+            (esc(listNames(namesOf(s))) || 'Hidden') + '</td><td>' + (s.ts ? new Date(s.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '') + '</td></tr>';
+        }).join('');
+      }).join('');
+    });
+  </script>
+</body>
+</html>

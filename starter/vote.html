@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <base target="_top">
+  <?!= include('shared') ?>
+</head>
+<body>
+<main class="wrap">
+  <?!= nav ?>
+  <div class="crest">
+    <div class="kicker">Your Event · Day 1</div>
+    <h1>The Tree Trimming Party</h1>
+    <div class="rule"></div>
+    <div class="sub" id="sub">Loading the trimming party…</div>
+  </div>
+  <div id="picker" style="display:none"></div>
+  <div id="seated" role="status" style="display:none"></div>
+  <div class="benches" id="benches"></div>
+</main>
+
+<dialog class="modal-bg" id="modalBg" aria-labelledby="modalTitle"><div class="modal" id="modal"></div></dialog>
+<div class="toast" id="toast" role="alert"></div>
+
+<script>
+  var REGION_ID = <?!= JSON.stringify(region) ?>;
+  var ROLE = <?!= JSON.stringify(role) ?>;
+  var STATE = null, SIG = '', busy = false, justClaimed = null, SEEN = null;
+
+  function myClaim() {
+    if (!STATE) return null;
+    for (var i = 0; i < STATE.claims.length; i++) if (STATE.claims[i].regionId === REGION_ID) return STATE.claims[i];
+    return null;
+  }
+  function validRegion() {
+    return STATE.regions.some(function (r) { return r.id === REGION_ID; });
+  }
+  function whoNames(o, claim) {
+    return namesList(claim.assigned.map(function (i) { return o.presenters[i].name || ''; }));
+  }
+
+  function render() {
+    var s = STATE, mine = myClaim();
+    var pick = document.getElementById('picker');
+    if (!validRegion()) {
+      document.getElementById('sub').textContent = 'Which team are you voting for?';
+      document.getElementById('benches').innerHTML = '';
+      document.getElementById('seated').style.display = 'none';
+      pick.style.display = 'block';
+      pick.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">' + s.regions.map(function (r) {
+        return '<button class="btn" onclick="chooseRegion(\'' + r.id + '\')">' + esc(r.name) + '</button>';
+      }).join('') + '</div>';
+      return;
+    }
+    pick.style.display = 'none';
+    var rn = regionName(s, REGION_ID);
+    var switcher = ROLE === 'admin' ? ' · <a href="#" style="color:inherit" onclick="chooseRegion(\'\');return false">switch team</a>' : '';
+
+    document.getElementById('sub').innerHTML = (mine
+      ? '<b>' + esc(rn) + '</b>: you\'re locked in.'
+      : '<b>' + esc(rn) + '</b>: Pick a tree trimming station for your 20 minutes. Discuss and vote quickly. Once the spots are filled, they\'re gone for the day.') + switcher;
+
+    var seated = document.getElementById('seated');
+    if (mine) {
+      var mo = optionById(s, mine.optionId), who = whoNames(mo, mine);
+      seated.style.display = 'block';
+      seated.innerHTML = '<div class="modal" style="margin:0 auto 26px;max-width:600px">' +
+        '<h2>🍬 You\'re locked in!</h2>' +
+        '<div style="font-size:18px"><b style="color:var(--soft)">' + esc(who) + '</b> ' +
+        (mine.assigned.length > 1 ? 'are' : 'is') + ' heading to your room now for <b>' + esc(mo.title) + '</b>' + (mo.sub ? ' (' + esc(mo.sub) + ')' : '') + '.</div>' +
+        '<div style="margin-top:6px;font-size:15px">Stay put. They\'ll be with your group in just a moment.</div></div>';
+    } else seated.style.display = 'none';
+
+    // ornaments that are new since the last render drop in at their station
+    var arrive = {};
+    s.claims.forEach(function (c) { if (SEEN && !SEEN[c.seq]) arrive[c.seq] = true; });
+    SEEN = SEEN || {};
+    s.claims.forEach(function (c) { SEEN[c.seq] = true; });
+    var revealNow = !justClaimed;
+
+    document.getElementById('benches').innerHTML = s.options.map(function (o) {
+      var full = o.taken.length >= o.seats;
+      var isMine = mine && mine.optionId === o.id;
+      var foot = isMine ? '<div class="note">Your ornament is hung here</div>'
+        : full ? '<div class="note">All spots taken</div>'
+        : mine ? '' : '<button class="btn" id="pick-' + o.id + '" aria-label="Trim this tree: ' + esc(o.title) + '" onclick="confirmClaim(\'' + o.id + '\')">Trim this tree</button>' +
+          '';
+      return benchHtml(s, o, {
+        claim: mine, arrive: arrive, dim: mine && !isMine,
+        onlyIdx: isMine ? mine.assigned : null,
+        flipped: function () { return isMine && revealNow; },
+        bubble: isMine && revealNow ? esc(whoNames(o, mine)) + ' ' + (mine.assigned.length > 1 ? 'are' : 'is') + ' bringing the sparkle!' : '',
+        foot: foot
+      });
+    }).join('');
+
+    if (justClaimed) {   // ornament drops in first, then the facilitator spins around
+      var id = justClaimed; justClaimed = null;
+      var b = document.querySelector('.bench[data-id="' + id + '"]');
+      if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function () {
+        var bench = document.querySelector('.bench[data-id="' + id + '"]');
+        if (!bench) return;
+        bench.querySelectorAll('.elf').forEach(function (e, i) {
+          setTimeout(function () { e.classList.add('flipped'); }, i * 220);
+        });
+        var mo2 = optionById(STATE, id), mc = myClaim();
+        var crew = bench.querySelector('.crew');
+        if (crew && mc) {
+          var bub = document.createElement('div'); bub.className = 'bubble';
+          bub.textContent = whoNames(mo2, mc) + ' ' + (mc.assigned.length > 1 ? 'are' : 'is') + ' bringing the sparkle!';
+          crew.insertBefore(bub, crew.firstChild);
+        }
+        confetti(50);
+      }, 1500);
+    }
+  }
+
+  function signature() {
+    return JSON.stringify([STATE.claims.map(function (c) { return c.seq; }), REGION_ID]);
+  }
+  async function refresh() {
+    if (busy) return;
+    try {
+      STATE = await api('getState', REGION_ID);
+      if (SEEN === null) { SEEN = {}; STATE.claims.forEach(function (c) { SEEN[c.seq] = true; }); }
+      var sig = signature();
+      if (sig !== SIG) { SIG = sig; render(); }
+    } catch (e) {
+      document.getElementById('sub').textContent = 'Reconnecting…';
+    }
+  }
+
+  function chooseRegion(id) {
+    // Stay on the page: reloading from inside the Apps Script iframe goes blank.
+    REGION_ID = id; SIG = ''; refresh();
+  }
+
+  function confirmClaim(optId) {
+    var o = optionById(STATE, optId);
+    document.getElementById('modal').innerHTML =
+      '<h2 id="modalTitle">Trim this tree?</h2>' +
+      '<div class="serif" style="font-size:20px;color:#fff">' + esc(o.title) + '</div>' +
+      (o.sub ? '<div style="margin-top:4px;font-size:15px">' + esc(o.sub) + '</div>' : '') +
+      '<div style="margin-top:8px;font-size:15px">Once your ornament is hung here, it\'s final. Your facilitators will be sent to your room.</div>' +
+      '<div class="row"><button class="btn ghost" onclick="closeModal()">Not yet</button>' +
+      '<button class="btn" id="goBtn" onclick="doClaim(\'' + optId + '\')">Trim it!</button></div>';
+    document.getElementById('modalBg').showModal();
+  }
+  function closeModal() { document.getElementById('modalBg').close(); }
+
+  async function doClaim(optId) {
+    var b = document.getElementById('goBtn'); b.disabled = true; busy = true;
+    try {
+      var r = await api('claimSeat', REGION_ID, optId);
+      closeModal();
+      if (r.ok) justClaimed = optId; else toast(r.error);
+    } catch (e) { closeModal(); toast('Something went wrong. Try again.'); }
+    busy = false; SIG = ''; await refresh();
+  }
+
+  startSnow();
+  refresh(); setInterval(refresh, 2500);
+</script>
+</body>
+</html>

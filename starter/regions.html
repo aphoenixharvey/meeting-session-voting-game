@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <base target="_top">
+  <?!= include('shared') ?>
+  <style>
+    .chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:0 auto 12px; max-width:1000px; }
+    .rchip { cursor:pointer; border:2px solid var(--panel); background:var(--panel);
+      color:#fff; font:inherit; font-weight:700; font-size:14px; padding:7px 14px; border-radius:999px;
+      display:flex; align-items:center; gap:7px; }
+    .rchip .dot { width:10px; height:10px; border-radius:50%; background:transparent; border:2px solid var(--soft); }
+    .rchip.done .dot { background:var(--soft); border-color:var(--soft);  }
+    .rchip.on { background:#fff; color:var(--ink); }
+    .rchip.on .dot { border-color:var(--ink); }
+    .rchip.on.done .dot { background:var(--ink); box-shadow:none; }
+    .follow { text-align:center; font-size:14px; margin-bottom:6px; }
+    .follow input { accent-color:var(--ink); margin-right:6px; }
+    .summary { text-align:center; font-weight:700; margin-bottom:4px; }
+    .viewing { text-align:center; margin:10px 0 22px; font-size:17px; }
+    .viewing small { display:block; font-size:14px; margin-top:3px; }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <?!= nav ?>
+  <div class="crest">
+    <div class="kicker">Your Event · Day 1</div>
+    <h1>The Tree Trimming Party</h1>
+    <div class="rule"></div>
+  </div>
+  <div class="summary" id="summary"></div>
+  <div class="chips" id="chips"></div>
+  <div class="follow"><label><input type="checkbox" id="follow" checked> Jump to each team as it locks in</label></div>
+  <div class="viewing" id="viewing"></div>
+  <div class="benches" id="benches"></div>
+</main>
+<div class="toast" id="toast" role="alert"></div>
+<script>
+  var KEY = <?!= JSON.stringify(key) ?>;
+  var STATE = null, SEL = null, FOLLOW = true, SEEN = null, lastSeq = null, SIG = '', timers = [];
+
+  function claimOf(regionId) {
+    for (var i = 0; i < STATE.claims.length; i++) if (STATE.claims[i].regionId === regionId) return STATE.claims[i];
+    return null;
+  }
+  function whoNames(o, c) { return namesList(c.assigned.map(function (i) { return o.presenters[i].name || ''; })); }
+
+  function renderChips() {
+    document.getElementById('summary').textContent = STATE.claims.length + ' of ' + STATE.regions.length + ' teams locked in';
+    document.getElementById('chips').innerHTML = STATE.regions.map(function (r) {
+      return '<button class="rchip' + (claimOf(r.id) ? ' done' : '') + (r.id === SEL ? ' on' : '') +
+        '" aria-pressed="' + (r.id === SEL) + '" onclick="pick(\'' + r.id + '\')"><span class="dot"></span>' + esc(r.name) + '</button>';
+    }).join('');
+  }
+
+  // Draw exactly what the selected region sees on its own screen (read-only).
+  // newSeqs = ornaments that just arrived; if the region's own claim is among them,
+  // the ornament drops in first, then the facilitator turns around.
+  function renderScene(newSeqs) {
+    timers.forEach(clearTimeout); timers = [];
+    var s = STATE, mine = claimOf(SEL), rn = regionName(s, SEL);
+    var arrive = {}; (newSeqs || []).forEach(function (q) { arrive[q] = true; });
+    var animateMine = !!(mine && arrive[mine.seq]);
+
+    var mo = mine ? optionById(s, mine.optionId) : null;
+    document.getElementById('viewing').innerHTML = mine
+      ? 'Viewing <b>' + esc(rn) + '</b>: locked in to <b>' + esc(mo.title) + '</b>' + (mo.sub ? ' (' + esc(mo.sub) + ')' : '') +
+        '<small>' + esc(whoNames(mo, mine)) + (mine.assigned.length > 1 ? ' are' : ' is') + ' heading to their room</small>'
+      : 'Viewing <b>' + esc(rn) + '</b>: still choosing a station' +
+        '<small>This is the screen they see right now</small>';
+
+    document.getElementById('benches').innerHTML = s.options.map(function (o) {
+      var full = o.taken.length >= o.seats, isMine = mine && mine.optionId === o.id;
+      var foot = isMine ? '<div class="note">' + esc(rn) + '\'s ornament is hung here</div>'
+        : full ? '<div class="note">All spots taken</div>'
+        : mine ? '' : '<div class="note">' + (o.seats - o.taken.length) + ' of ' + o.seats + ' spots open</div>';
+      return benchHtml(s, o, {
+        claim: mine, arrive: arrive, dim: mine && !isMine,
+        onlyIdx: isMine ? mine.assigned : null,
+        flipped: function () { return isMine && !animateMine; },
+        bubble: isMine && !animateMine ? esc(whoNames(o, mine)) + (mine.assigned.length > 1 ? ' are' : ' is') + ' bringing the sparkle!' : '',
+        foot: foot
+      });
+    }).join('');
+
+    if (animateMine) {
+      var b = document.querySelector('.bench[data-id="' + mine.optionId + '"]');
+      if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      timers.push(setTimeout(function () {
+        var bench = document.querySelector('.bench[data-id="' + mine.optionId + '"]');
+        if (!bench) return;
+        bench.querySelectorAll('.elf').forEach(function (e) { e.classList.add('flipped'); });
+        var crew = bench.querySelector('.crew');
+        if (crew) {
+          var bub = document.createElement('div'); bub.className = 'bubble';
+          bub.textContent = whoNames(mo, mine) + (mine.assigned.length > 1 ? ' are' : ' is') + ' bringing the sparkle!';
+          crew.insertBefore(bub, crew.firstChild);
+        }
+        confetti(40);
+      }, 1500));
+    }
+  }
+
+  function pick(id) {
+    SEL = id; FOLLOW = false; document.getElementById('follow').checked = false;
+    renderChips(); renderScene([]);
+  }
+  document.getElementById('follow').onchange = function () { FOLLOW = this.checked; };
+
+  async function refresh() {
+    try {
+      STATE = await api('getState', 'presenter', KEY);
+      var maxSeq = STATE.claims.reduce(function (m, c) { return Math.max(m, c.seq); }, 0);
+      var sig = JSON.stringify(STATE.claims.map(function (c) { return c.seq; }));
+      var newSeqs = [];
+      if (lastSeq === null) {                    // first load
+        lastSeq = maxSeq; SEEN = {};
+        STATE.claims.forEach(function (c) { SEEN[c.seq] = true; });
+        var latest = STATE.claims.slice().sort(function (a, b) { return b.seq - a.seq; })[0];
+        SEL = latest ? latest.regionId : STATE.regions[0].id;
+      } else if (maxSeq < lastSeq) {             // admin reset
+        lastSeq = 0; SEEN = {}; SIG = '';
+      }
+      STATE.claims.forEach(function (c) { if (!SEEN[c.seq]) { newSeqs.push(c.seq); SEEN[c.seq] = true; } });
+      if (newSeqs.length && FOLLOW) {            // jump to the region that just locked in
+        var nc = STATE.claims.filter(function (c) { return c.seq === Math.max.apply(null, newSeqs); })[0];
+        if (nc) SEL = nc.regionId;
+      }
+      lastSeq = Math.max(lastSeq, maxSeq);
+      if (sig !== SIG) { SIG = sig; renderChips(); renderScene(newSeqs); }
+    } catch (e) {}
+  }
+  startSnow(); refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

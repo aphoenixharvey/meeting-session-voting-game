@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <base target="_top">
+  <?!= include('shared') ?>
+  <style>
+    .card { background:var(--panel); color:#fff;
+      border-radius:18px; padding:18px 20px; margin-bottom:18px; }
+    .card h2 { margin:0 0 6px; color:var(--soft); }
+    .card p { margin:4px 0 10px; font-size:15px; }
+    .lk { display:flex; gap:8px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+    .lk b { min-width:120px; }
+    .lk input { flex:1; min-width:200px; background:#fff; color:var(--ink); border:1px solid var(--trim);
+      border-radius:8px; padding:7px 10px; font:inherit; font-size:13px; }
+    .lk .btn { padding:6px 14px; font-size:13px; }
+  </style>
+</head>
+<body>
+<main class="wrap" style="max-width:900px">
+  <?!= nav ?>
+  <div class="crest"><div class="kicker">Backstage</div><h1>Admin</h1><div class="rule"></div></div>
+
+  <div class="card">
+    <h2>Who can see what</h2>
+    <p>Everyone signs in with their organization Google account. Admins (listed in the code) see every tab, plus the names of facilitator spots that are still open. Everyone else in the organization can open the Presenter, Teams and Status tabs. A team link opens just the voting page.</p>
+    <div id="staff"></div>
+  </div>
+  <div class="card">
+    <h2>Team links</h2>
+    <p>Post one in each breakout room.</p>
+    <div id="links"></div>
+  </div>
+  <div class="card">
+    <h2>Reset</h2>
+    <p>Clears every ornament and assignment so you can run a rehearsal again.</p>
+    <button class="btn" id="reset">Reset everything</button>
+    <span id="msg" role="status" style="margin-left:10px"></span>
+  </div>
+</main>
+<div class="toast" id="toast" role="alert"></div>
+<script>
+  var BASE = <?!= JSON.stringify(baseUrl) ?>, KEY = <?!= JSON.stringify(key) ?>;
+  function row(label, url) {
+    return '<div class="lk"><b>' + esc(label) + '</b><input readonly aria-label="Link for ' + esc(label) + '" value="' + esc(url) + '" onclick="this.select()">' +
+      '<button class="btn" aria-label="Copy link for ' + esc(label) + '" onclick="copyIt(this)">Copy</button></div>';
+  }
+  function copyIt(btn) {
+    var inp = btn.previousElementSibling; inp.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); } catch (e) {}
+  }
+  document.getElementById('staff').innerHTML =
+    row('Presenter screen', BASE + '?page=presenter') + row('Teams', BASE + '?page=regions') +
+    row('Status', BASE + '?page=status') + row('Admin', BASE);
+  api('getState', '').then(function (s) {
+    document.getElementById('links').innerHTML = s.regions.map(function (r) {
+      return row(r.name, BASE + '?r=' + r.id);
+    }).join('');
+  });
+  document.getElementById('reset').onclick = function () {
+    if (!confirm('Clear all ornaments and assignments?')) return;
+    api('resetAll', KEY).then(function (r) { document.getElementById('msg').textContent = r.ok ? 'Reset ✓' : r.error; });
+  };
+  startSnow();
+</script>
+</body>
+</html>

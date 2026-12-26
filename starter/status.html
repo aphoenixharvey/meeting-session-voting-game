@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Copyright (c) 2026 Phoenix Harvey. SPDX-License-Identifier: MIT -->
+  <base target="_top">
+  <?!= include('shared') ?>
+  <style>
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:22px; }
+    .tile { color:#fff; border-radius:18px; padding:14px 18px; text-align:center;
+      background:var(--panel); }
+    .tile .n { font-family:Georgia,Gelasio,serif; font-size:40px; font-weight:700; color:var(--soft); line-height:1; }
+    .tile .n small { font-size:20px; font-weight:700; }
+    .tile .l { margin-top:6px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; }
+    h2.sec { margin:26px 0 12px; font-size:22px; }
+    .sessions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:16px; }
+    .sc { color:#fff; border-radius:18px; padding:16px 18px;
+      background:var(--panel); }
+    .sc .hd { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+    .sc .opt { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--soft); font-weight:800; }
+    .sc h3 { margin:2px 0 0; font-size:18px; line-height:1.15; color:#fff; }
+    .sc .sess { font-size:14px; color:var(--soft); margin-top:2px; }
+    .left { text-align:center; flex:none; }
+    .left b { display:block; font-size:30px; line-height:1; color:var(--soft); font-weight:900; }
+    .left span { font-size:11px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; }
+    .sc.full .left b { color:var(--accent); }
+    .bar { height:8px; border-radius:6px; background:rgba(255,255,255,.12); margin:12px 0; overflow:hidden; }
+    .bar i { display:block; height:100%; background:var(--trim); }
+    .el { display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px;
+      margin-top:6px; font-size:14px; background:var(--deep); }
+    .el.taken { border:1px solid var(--trim); }
+    .el b { font-weight:800; }
+    .el .st { font-size:12px; font-weight:700; }
+    .el.open .st { color:#fff; }
+    .el.taken .st { color:var(--soft); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    .rc { color:#fff; border-radius:16px; padding:12px 14px; min-height:92px;
+      background:var(--panel); }
+    .rc .rn { font-size:17px; font-weight:800; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .pill { font-size:12px; letter-spacing:.1em; text-transform:uppercase; font-weight:800; padding:3px 9px; border-radius:999px; }
+    .pill.wait { background:var(--deep); color:var(--soft); }
+    .pill.done { background:var(--accent); color:var(--deep); }
+    .rc .what { margin-top:8px; font-size:14px; font-weight:700; }
+    .rc .who { margin-top:3px; color:var(--soft); font-size:13px; }
+    .rc .when { margin-top:3px; font-size:13px; }
+    .updated { text-align:center; font-size:14px; margin-top:18px; }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <?!= nav ?>
+  <div class="crest">
+    <div class="kicker">Your Event · Day 1</div>
+    <h1>Status Board</h1>
+    <div class="rule"></div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+  <h2 class="sec">Spots left, by station</h2>
+  <div class="sessions" id="sessions"></div>
+  <h2 class="sec">Teams</h2>
+  <div class="grid" id="grid"></div>
+  <div class="updated" id="updated"></div>
+</main>
+<div class="toast" id="toast" role="alert"></div>
+<script>
+  var KEY = <?!= JSON.stringify(key) ?>;
+  function regName(s, id) { return regionName(s, id); }
+  function render(s) {
+    var totalSeats = 0, taken = s.claims.length, fullSessions = 0;
+    s.options.forEach(function (o) {
+      totalSeats += o.seats;
+      var used = s.claims.filter(function (c) { return c.optionId === o.id; }).length;
+      if (used >= o.seats) fullSessions++;
+    });
+    var waiting = s.regions.length - s.claims.length;
+    document.getElementById('tiles').innerHTML =
+      '<div class="tile"><div class="n">' + s.claims.length + '<small> / ' + s.regions.length + '</small></div><div class="l">Teams locked in</div></div>' +
+      '<div class="tile"><div class="n">' + waiting + '</div><div class="l">Teams still choosing</div></div>' +
+      '<div class="tile"><div class="n">' + (totalSeats - taken) + '<small> / ' + totalSeats + '</small></div><div class="l">Spots left</div></div>' +
+      '<div class="tile"><div class="n">' + fullSessions + '<small> / ' + s.options.length + '</small></div><div class="l">Stations full</div></div>';
+
+    document.getElementById('sessions').innerHTML = s.options.map(function (o) {
+      var used = s.claims.filter(function (c) { return c.optionId === o.id; }).length, left = o.seats - used;
+      var rows = o.presenters.map(function (p) {
+        return p.regionId
+          ? '<div class="el taken"><b>' + esc(p.name) + '</b><span class="st">→ ' + esc(regName(s, p.regionId)) + '</span></div>'
+          : '<div class="el open"><b>' + (p.name ? esc(p.name) : 'Trimmer') + '</b><span class="st">open</span></div>';
+      }).join('');
+      return '<div class="sc' + (left === 0 ? ' full' : '') + '"><div class="hd"><div>' +
+        '<h3>' + esc(o.title) + '</h3><div class="sess">' + esc(o.sub || o.session.split(':')[0]) + '</div></div>' +
+        '<div class="left"><b>' + (left === 0 ? 'FULL' : left) + '</b><span>' + (left === 0 ? '' : 'of ' + o.seats + ' left') + '</span></div></div>' +
+        '<div class="bar"><i style="width:' + Math.round(used / o.seats * 100) + '%"></i></div>' + rows + '</div>';
+    }).join('');
+
+    var by = {}; s.claims.forEach(function (c) { by[c.regionId] = c; });
+    document.getElementById('grid').innerHTML = s.regions.map(function (r) {
+      var c = by[r.id];
+      if (!c) return '<div class="rc"><div class="rn">' + esc(r.name) + '<span class="pill wait">choosing</span></div>' +
+        '<div class="what" style="font-weight:400">Still deciding…</div></div>';
+      var o = s.options.filter(function (x) { return x.id === c.optionId; })[0];
+      var t = new Date(c.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return '<div class="rc in"><div class="rn">' + esc(r.name) + '<span class="pill done">locked in</span></div>' +
+        '<div class="what">' + esc(o.title) + '</div>' +
+        '<div class="who">→ ' + esc(namesList(c.assigned.map(function (i) { return o.presenters[i].name || ''; }))) + '</div><div class="when">locked in at ' + t + '</div></div>';
+    }).join('');
+    document.getElementById('updated').textContent = 'Updates automatically · last checked ' + new Date().toLocaleTimeString();
+  }
+  async function refresh() {
+    try { var s = await api('getStatus', KEY); if (s && s.ok) render(s); } catch (e) {}
+  }
+  startSnow(); refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>
