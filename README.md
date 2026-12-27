@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/social-preview.png" width="100%" alt="12 Days of Christmas, day 1: Meeting session voting game. A cream ornament with the number 1 hangs from a coral paper-ring garland, with snowflakes on soft navy and the Phoenix Harvey wordmark.">
+  <img src="assets/social-preview.png" width="100%" alt="12 Days of Christmas for Marketers Who Build, day 1: Meeting session voting game. A cream ornament with the number 1 hangs from a coral paper-ring garland, with snowflakes on soft navy and the Phoenix Harvey wordmark.">
 </p>
 
 # Meeting session voting game
