@@ -33,6 +33,7 @@ Every team, session and facilitator in the demo is invented.
 Keep the rules and change the story. Picks stay final and facilitators stay hidden, while the theme and the sessions change to fit the meeting.
 
 - **New to this? [Start here](START-HERE.md).** It covers setup, adding teams and sessions, changing the theme, and fixing common problems. No coding experience needed.
+- **Want an AI chat to walk you through it?** [Customize the game with an AI chat](BUILD-WITH-AN-LLM.md). Answer a few questions and paste in the changes.
 - **Comfortable with code?** Use the [quick start](#6-quick-start) and the [retheme guide](RETHEME-GUIDE.md).
 
 ---

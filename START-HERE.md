@@ -95,7 +95,7 @@ var OPTIONS = [
 
 ## 3. Change the theme
 
-There are two ways to do this. Option A is faster for a completely new theme.
+There are three ways to do this. Option A is faster for a completely new theme. If your AI tool is a chat window that can't edit files, use [Customize the game with an AI chat](BUILD-WITH-AN-LLM.md).
 
 ### Option A: have an AI assistant do it
 
